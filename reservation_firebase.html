@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset='UTF-8'>
+    <title>Réservation créneaux stage DU sommeil1</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        .slot { padding: 10px; margin: 5px; border: 1px solid #ccc; cursor: pointer; display: inline-block; }
+        .reserved { background-color: #f44336; color: white; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <h2>Réserver un créneau (3ème semaine de novembre, 2026–2035)</h2>
+    <label for='name'>Votre nom :</label>
+    <input type='text' id='name' placeholder='Entrez votre nom'>
+    <div id='slots'></div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "VOTRE_API_KEY",
+            authDomain: "VOTRE_DOMAINE.firebaseapp.com",
+            databaseURL: "https://VOTRE_DOMAINE.firebaseio.com",
+            projectId: "VOTRE_ID",
+            storageBucket: "VOTRE_DOMAINE.appspot.com",
+            messagingSenderId: "VOTRE_SENDER_ID",
+            appId: "VOTRE_APP_ID"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const slotContainer = document.getElementById('slots');
+        const nameInput = document.getElementById('name');
+
+        const years = [...Array(10).keys()].map(i => 2026 + i);
+        const times = ["09:00", "09:05", "09:10", "09:15", "09:20", "09:25", "09:30", "09:35", "09:40"];
+
+        function getThirdWeekDates(year) {
+            const november = 10;
+            let date = new Date(year, november, 1);
+            let count = 0;
+            let weekDates = [];
+            while (date.getMonth() === november) {
+                if (date.getDay() === 1) count++;
+                if (count === 3) break;
+                date.setDate(date.getDate() + 1);
+            }
+            for (let i = 0; i < 7; i++) {
+                let d = new Date(date);
+                d.setDate(date.getDate() + i);
+                weekDates.push(d);
+            }
+            return weekDates;
+        }
+
+        function formatDate(date, time) {
+            return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}T${time}`;
+        }
+
+        function loadSlots() {
+            years.forEach(year => {
+                const weekDates = getThirdWeekDates(year);
+                weekDates.forEach(date => {
+                    times.forEach(time => {
+                        const slotId = formatDate(date, time);
+                        const div = document.createElement('div');
+                        div.className = 'slot';
+                        div.textContent = `${slotId}`;
+                        div.id = slotId;
+                        div.onclick = () => reserveSlot(slotId);
+                        slotContainer.appendChild(div);
+
+                        db.ref('reservations/' + slotId).once('value', snapshot => {
+                            if (snapshot.exists()) {
+                                div.classList.add('reserved');
+                                div.textContent += ` - Réservé par ${snapshot.val()}`;
+                                div.onclick = null;
+                            }
+                        });
+                    });
+                });
+            });
+        }
+
+        function reserveSlot(slotId) {
+            const name = nameInput.value.trim();
+            if (!name) {
+                alert("Veuillez entrer votre nom avant de réserver.");
+                return;
+            }
+            const slotDiv = document.getElementById(slotId);
+            db.ref('reservations/' + slotId).once('value', snapshot => {
+                if (snapshot.exists()) {
+                    alert("Ce créneau est déjà réservé.");
+                } else {
+                    db.ref('reservations/' + slotId).set(name);
+                    slotDiv.classList.add('reserved');
+                    slotDiv.textContent += ` - Réservé par ${name}`;
+                    slotDiv.onclick = null;
+                }
+            });
+        }
+
+        loadSlots();
+    </script>
+</body>
+</html>
